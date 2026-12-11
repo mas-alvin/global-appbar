@@ -239,6 +239,9 @@ class SystemLogoButton extends PanelMenu.Button {
             ? 'global-appbar-system-icon system-status-icon'
             : 'global-appbar-system-icon global-appbar-system-icon-color';
         this._icon.set_style('padding: 0px; margin: 0px;');
+        // Match GNOME Shell right-side panel edge spacing (12px total: 6px outer margin + 6px pill padding)
+        // while keeping the pill compact on the right side toward the active app title.
+        this.set_style('margin-left: 6px; padding-left: 6px; padding-right: 6px; -natural-hpadding: 0px; -minimum-hpadding: 0px;');
         this.queue_relayout();
     }
 
@@ -327,10 +330,8 @@ export class AppBarController {
             ? this._settings.get_string('active-app-weight')
             : this._settings.get_string('menu-item-weight');
 
-        const hasSystemLogo = this._settings.get_boolean('show-system-menu');
-        const hideActivities = this._settings.get_boolean('hide-activities-button');
-        const logoMargin = isActiveApp
-            ? (hasSystemLogo ? this._settings.get_int('system-logo-margin') : (hideActivities ? 4 : 0))
+        const logoMargin = isActiveApp && this._settings.get_boolean('show-system-menu')
+            ? this._settings.get_int('system-logo-margin')
             : 0;
 
         return {
