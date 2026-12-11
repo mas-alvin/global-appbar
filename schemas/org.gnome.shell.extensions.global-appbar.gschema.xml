@@ -6,11 +6,11 @@
     <value value="2" nick="dbus-only"/>
   </enum>
 
-  <enum id="org.gnome.shell.extensions.global-appbar.LogoStyle">
-    <value value="0" nick="distro"/>
-    <value value="1" nick="gnome"/>
-    <value value="2" nick="grid"/>
-    <value value="3" nick="custom"/>
+  <enum id="org.gnome.shell.extensions.global-appbar.FontWeight">
+    <value value="0" nick="regular"/>
+    <value value="1" nick="medium"/>
+    <value value="2" nick="semibold"/>
+    <value value="3" nick="bold"/>
   </enum>
 
   <schema id="org.gnome.shell.extensions.global-appbar" path="/org/gnome/shell/extensions/global-appbar/">
@@ -32,16 +32,86 @@
       <description>Display the system logo button with OS, settings, force-quit, and power actions.</description>
     </key>
 
-    <key name="system-logo-style" enum="org.gnome.shell.extensions.global-appbar.LogoStyle">
+    <key name="system-logo-preset" type="s">
       <default>'distro'</default>
-      <summary>System logo style</summary>
-      <description>Icon style for the system logo button.</description>
+      <summary>System logo preset</summary>
+      <description>Selected preset icon ID (distro, ubuntu, gnome, arch, debian, fedora, manjaro, tux, pop, zorin, mint, grid, custom).</description>
+    </key>
+
+    <key name="system-logo-symbolic" type="b">
+      <default>true</default>
+      <summary>Use symbolic single-color logo style</summary>
+      <description>Render the system logo using monochrome symbolic panel styling.</description>
+    </key>
+
+    <key name="system-logo-size" type="i">
+      <range min="12" max="32"/>
+      <default>16</default>
+      <summary>System logo icon size</summary>
+      <description>Icon size in pixels for the system logo button on the top panel.</description>
+    </key>
+
+    <key name="system-logo-margin" type="i">
+      <range min="-8" max="32"/>
+      <default>0</default>
+      <summary>Margin between system logo and active app</summary>
+      <description>Gap in pixels between the leftmost system logo button and the active application title (negative values pull them closer).</description>
     </key>
 
     <key name="custom-logo-path" type="s">
       <default>''</default>
       <summary>Custom system logo path</summary>
-      <description>Absolute path to a custom SVG or PNG icon used when system-logo-style is set to custom.</description>
+      <description>Absolute path to a custom SVG or PNG icon used when system-logo-preset is set to custom.</description>
+    </key>
+
+    <key name="match-app-menu-style" type="b">
+      <default>false</default>
+      <summary>Match active app title style to menu items</summary>
+      <description>Make the active application title use the exact same font weight as top-bar menu items.</description>
+    </key>
+
+    <key name="font-family" type="s">
+      <default>''</default>
+      <summary>Top bar menu font family</summary>
+      <description>Custom font family for the active application title and menu items (empty uses system default).</description>
+    </key>
+
+    <key name="font-size" type="i">
+      <range min="0" max="24"/>
+      <default>0</default>
+      <summary>Top bar menu font size</summary>
+      <description>Font size in pixels (0 uses the default GNOME Shell panel size).</description>
+    </key>
+
+    <key name="active-app-weight" enum="org.gnome.shell.extensions.global-appbar.FontWeight">
+      <default>'bold'</default>
+      <summary>Active application title font weight</summary>
+      <description>Font weight used for the active application title.</description>
+    </key>
+
+    <key name="menu-item-weight" enum="org.gnome.shell.extensions.global-appbar.FontWeight">
+      <default>'regular'</default>
+      <summary>Menu items font weight</summary>
+      <description>Font weight used for File, Edit, View, Go, Window, and Help items.</description>
+    </key>
+
+    <key name="menu-item-spacing" type="i">
+      <range min="2" max="20"/>
+      <default>8</default>
+      <summary>Horizontal padding for top bar menu buttons</summary>
+      <description>Horizontal padding in pixels around each top bar menu label.</description>
+    </key>
+
+    <key name="gjs-app-name" type="s">
+      <default>'Extensions'</default>
+      <summary>Custom name for GJS windows</summary>
+      <description>Display name used when a GJS window is focused (use {title} to show the window title).</description>
+    </key>
+
+    <key name="app-name-overrides" type="a{ss}">
+      <default>{}</default>
+      <summary>Custom application display name overrides</summary>
+      <description>Map of WM Class or desktop ID to custom display title in the top bar.</description>
     </key>
 
     <key name="show-app-icon" type="b">

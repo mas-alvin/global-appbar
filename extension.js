@@ -23,6 +23,7 @@ export default class GlobalAppBarExtension extends Extension {
 
         this._appBar = new AppBarController({
             uuid: this.uuid,
+            extensionPath: this.path,
             settings: this._settings,
             dbusBridge: this._dbusBridge,
             actionExecutor: this._actionExecutor,

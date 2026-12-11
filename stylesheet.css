@@ -1,8 +1,15 @@
 /* Global AppBar top panel and dialog styling */
 
 .global-appbar-button {
-    -natural-hpadding: 8px;
-    -minimum-hpadding: 6px;
+    -natural-hpadding: 0px;
+    -minimum-hpadding: 0px;
+}
+
+.global-appbar-system-button {
+    padding-left: 6px;
+    padding-right: 4px;
+    -natural-hpadding: 0px;
+    -minimum-hpadding: 0px;
 }
 
 .global-appbar-button-box {
@@ -11,6 +18,10 @@
 
 .global-appbar-system-icon {
     icon-size: 16px;
+}
+
+.global-appbar-system-icon-color {
+    -st-icon-style: requested;
 }
 
 .global-appbar-app-icon {
@@ -22,7 +33,7 @@
 }
 
 .global-appbar-menu-item .global-appbar-label {
-    font-weight: 500;
+    font-weight: 400;
 }
 
 .global-appbar-shortcut {

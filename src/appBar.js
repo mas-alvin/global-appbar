@@ -1,4 +1,6 @@
 import Clutter from 'gi://Clutter';
+import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
 import Shell from 'gi://Shell';
 import St from 'gi://St';
@@ -8,13 +10,38 @@ import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
 import {getOsRelease} from './compat.js';
-import {resolveSystemLogoIcon} from './dialogs.js';
 import {formatAccelerator} from './keyDispatcher.js';
+import {resolveSystemLogo} from './logoPresets.js';
 import {
     buildActiveAppMenuItems,
     buildSystemMenuItems,
     buildUniversalMenuColumns,
 } from './universalMenus.js';
+
+const FONT_WEIGHT_MAP = {
+    regular: '400',
+    medium: '500',
+    semibold: '600',
+    bold: '700',
+};
+
+const LOGO_SETTING_KEYS = new Set([
+    'show-system-menu',
+    'system-logo-preset',
+    'system-logo-symbolic',
+    'system-logo-size',
+    'custom-logo-path',
+]);
+
+const TYPOGRAPHY_SETTING_KEYS = new Set([
+    'match-app-menu-style',
+    'font-family',
+    'font-size',
+    'active-app-weight',
+    'menu-item-weight',
+    'menu-item-spacing',
+    'system-logo-margin',
+]);
 
 /**
  * Populates a PopupMenu or PopupSubMenuMenuItem recursively from descriptor items.
@@ -43,7 +70,10 @@ function populateMenu(menu, items, settings, onActivate) {
         }
 
         if (entry.type === 'submenu') {
-            const sub = new PopupMenu.PopupSubMenuMenuItem(entry.label, Boolean(showIcons && entry.icon));
+            const sub = new PopupMenu.PopupSubMenuMenuItem(
+                entry.label,
+                Boolean(showIcons && entry.icon)
+            );
             if (showIcons && entry.icon && sub.icon)
                 sub.icon.icon_name = entry.icon;
             if (entry.enabled === false)
@@ -88,6 +118,24 @@ function populateMenu(menu, items, settings, onActivate) {
     }
 }
 
+function attachRefreshSignals(button) {
+    button.connect('button-press-event', () => {
+        if (!button.menu.isOpen)
+            button.refreshMenu();
+        return Clutter.EVENT_PROPAGATE;
+    });
+    button.connect('touch-event', (_actor, event) => {
+        if (event.type() === Clutter.EventType.TOUCH_BEGIN && !button.menu.isOpen)
+            button.refreshMenu();
+        return Clutter.EVENT_PROPAGATE;
+    });
+    button.connect('key-press-event', () => {
+        if (!button.menu.isOpen)
+            button.refreshMenu();
+        return Clutter.EVENT_PROPAGATE;
+    });
+}
+
 const AppBarButton = GObject.registerClass(
 class AppBarButton extends PanelMenu.Button {
     _init(labelText, styleClass = '') {
@@ -95,6 +143,8 @@ class AppBarButton extends PanelMenu.Button {
         this.add_style_class_name('global-appbar-button');
         if (styleClass)
             this.add_style_class_name(styleClass);
+
+        this._menuBuilder = null;
 
         this._box = new St.BoxLayout({
             style_class: 'global-appbar-button-box',
@@ -113,6 +163,8 @@ class AppBarButton extends PanelMenu.Button {
         this._box.add_child(this._icon);
         this._box.add_child(this._label);
         this.add_child(this._box);
+
+        attachRefreshSignals(this);
     }
 
     setLabel(text) {
@@ -127,24 +179,78 @@ class AppBarButton extends PanelMenu.Button {
             this._icon.hide();
         }
     }
+
+    applyTypography({fontFamily, fontSize, fontWeight, spacing, marginLeft = 0}) {
+        const labelParts = [`font-weight: ${fontWeight};`];
+        if (fontFamily) {
+            const safeFamily = fontFamily.replace(/["\\;{}]/g, '');
+            if (safeFamily)
+                labelParts.push(`font-family: "${safeFamily}", sans-serif;`);
+        }
+        if (fontSize > 0)
+            labelParts.push(`font-size: ${fontSize}px;`);
+
+        this._label.set_style(labelParts.join(' '));
+        this._box.set_style(`padding-left: ${spacing}px; padding-right: ${spacing}px;`);
+        this.set_style(
+            `padding-left: 0px; padding-right: 0px; -natural-hpadding: 0px; -minimum-hpadding: 0px; margin-left: ${marginLeft}px;`
+        );
+        this._box.queue_relayout();
+        this.queue_relayout();
+    }
+
+    setMenuBuilder(builderFn) {
+        this._menuBuilder = builderFn;
+        this.refreshMenu();
+    }
+
+    refreshMenu() {
+        if (this._menuBuilder)
+            this._menuBuilder(this.menu);
+    }
 });
 
 const SystemLogoButton = GObject.registerClass(
 class SystemLogoButton extends PanelMenu.Button {
-    _init(settings) {
+    _init(settings, extensionPath) {
         super._init(0.0, 'System Menu');
         this.add_style_class_name('global-appbar-button');
         this.add_style_class_name('global-appbar-system-button');
 
+        this._menuBuilder = null;
+
         this._icon = new St.Icon({
-            gicon: resolveSystemLogoIcon(settings),
             style_class: 'global-appbar-system-icon system-status-icon',
         });
         this.add_child(this._icon);
+        this.updateAppearance(settings, extensionPath);
+
+        attachRefreshSignals(this);
     }
 
-    updateIcon(settings) {
-        this._icon.gicon = resolveSystemLogoIcon(settings);
+    updateAppearance(settings, extensionPath) {
+        const {gicon} = resolveSystemLogo(settings, extensionPath);
+        const symbolic = settings.get_boolean('system-logo-symbolic');
+        const size = settings.get_int('system-logo-size');
+
+        this._icon.gicon = gicon;
+        this._icon.icon_size = size;
+        this._icon.style_class = symbolic
+            ? 'global-appbar-system-icon system-status-icon'
+            : 'global-appbar-system-icon global-appbar-system-icon-color';
+        this._icon.set_style('padding: 0px; margin: 0px;');
+        this.set_style('padding-left: 6px; padding-right: 4px; -natural-hpadding: 0px; -minimum-hpadding: 0px;');
+        this.queue_relayout();
+    }
+
+    setMenuBuilder(builderFn) {
+        this._menuBuilder = builderFn;
+        this.refreshMenu();
+    }
+
+    refreshMenu() {
+        if (this._menuBuilder)
+            this._menuBuilder(this.menu);
     }
 });
 
@@ -155,6 +261,7 @@ export class AppBarController {
     /**
      * @param {{
      *   uuid: string,
+     *   extensionPath: string,
      *   settings: import('gi://Gio').Settings,
      *   dbusBridge: import('./dbusMenuBridge.js').DbusMenuBridge,
      *   actionExecutor: import('./actionExecutor.js').ActionExecutor,
@@ -162,39 +269,83 @@ export class AppBarController {
      */
     constructor(deps) {
         this._uuid = deps.uuid;
+        this._extensionPath = deps.extensionPath;
         this._settings = deps.settings;
         this._dbusBridge = deps.dbusBridge;
         this._actionExecutor = deps.actionExecutor;
 
         this._windowTracker = Shell.WindowTracker.get_default();
+        this._appSystem = Shell.AppSystem.get_default();
         this._osName = getOsRelease().NAME || 'Ubuntu';
         this._systemButton = null;
         this._activeAppButton = null;
         this._columnButtons = [];
         this._activitiesHidden = false;
         this._syncToken = 0;
+        this._trackedWin = null;
+        this._fallbackTimerId = 0;
+        this._hasInitialized = false;
+        this._lastKnownAppName = '';
 
         this._connectSignals();
         this.syncAll();
+        this._hasInitialized = true;
     }
 
     _connectSignals() {
         this._settings.connectObject('changed', (_s, key) => {
-            if (key === 'hide-activities-button')
+            if (key === 'hide-activities-button') {
                 this._syncActivities();
-            else if (key === 'show-system-menu' || key === 'system-logo-style' || key === 'custom-logo-path')
+                this.syncMenus();
+            } else if (LOGO_SETTING_KEYS.has(key)) {
                 this._syncSystemButton();
-            this.syncMenus();
+                this._syncActivities();
+                this._applyAllTypography();
+            } else if (TYPOGRAPHY_SETTING_KEYS.has(key)) {
+                this._applyAllTypography();
+            } else {
+                this.syncMenus();
+            }
         }, this);
 
         global.display.connectObject('notify::focus-window', () => this.syncMenus(), this);
-        this._windowTracker.connectObject('notify::focus-app', () => this.syncMenus(), this);
+        this._windowTracker.connectObject(
+            'notify::focus-app', () => this.syncMenus(),
+            'startup-sequence-changed', () => this.syncMenus(),
+            this
+        );
     }
 
     syncAll() {
         this._syncActivities();
         this._syncSystemButton();
         this.syncMenus();
+    }
+
+    _typographyFor(isActiveApp) {
+        const matchStyle = this._settings.get_boolean('match-app-menu-style');
+        const weightKey = isActiveApp && !matchStyle
+            ? this._settings.get_string('active-app-weight')
+            : this._settings.get_string('menu-item-weight');
+
+        const logoMargin = isActiveApp && this._settings.get_boolean('show-system-menu')
+            ? this._settings.get_int('system-logo-margin')
+            : 0;
+
+        return {
+            fontFamily: this._settings.get_string('font-family').trim(),
+            fontSize: this._settings.get_int('font-size'),
+            fontWeight: FONT_WEIGHT_MAP[weightKey] ?? '400',
+            spacing: this._settings.get_int('menu-item-spacing'),
+            marginLeft: logoMargin,
+        };
+    }
+
+    _applyAllTypography() {
+        this._activeAppButton?.applyTypography(this._typographyFor(true));
+        const itemTypo = this._typographyFor(false);
+        for (const btn of this._columnButtons)
+            btn.applyTypography(itemTypo);
     }
 
     _syncActivities() {
@@ -218,7 +369,11 @@ export class AppBarController {
         if (this._systemButton?.container?.get_parent() === Main.panel._leftBox)
             Main.panel._leftBox.set_child_at_index(this._systemButton.container, idx++);
         if (this._activeAppButton?.container?.get_parent() === Main.panel._leftBox)
-            Main.panel._leftBox.set_child_at_index(this._activeAppButton.container, idx);
+            Main.panel._leftBox.set_child_at_index(this._activeAppButton.container, idx++);
+        for (const btn of this._columnButtons) {
+            if (btn.container?.get_parent() === Main.panel._leftBox)
+                Main.panel._leftBox.set_child_at_index(btn.container, idx++);
+        }
     }
 
     _basePanelIndex() {
@@ -229,15 +384,14 @@ export class AppBarController {
     _syncSystemButton() {
         const show = this._settings.get_boolean('show-system-menu');
         if (show && !this._systemButton) {
-            this._systemButton = new SystemLogoButton(this._settings);
-            this._systemButton.menu.connect('open-state-changed', (_menu, isOpen) => {
-                if (isOpen) {
-                    const items = buildSystemMenuItems(this._osName);
-                    populateMenu(this._systemButton.menu, items, this._settings, action => {
-                        this._actionExecutor.execute(action, this._currentContext());
-                    });
-                }
+            this._systemButton = new SystemLogoButton(this._settings, this._extensionPath);
+            this._systemButton.setMenuBuilder(menu => {
+                const items = buildSystemMenuItems(this._osName);
+                populateMenu(menu, items, this._settings, action => {
+                    this._actionExecutor.execute(action, this._currentContext());
+                });
             });
+            this._bindHover(this._systemButton);
             Main.panel.addToStatusArea(
                 `${this._uuid}-system`,
                 this._systemButton,
@@ -248,72 +402,219 @@ export class AppBarController {
             this._systemButton.destroy();
             this._systemButton = null;
         } else if (show && this._systemButton) {
-            this._systemButton.updateIcon(this._settings);
+            this._systemButton.updateAppearance(this._settings, this._extensionPath);
         }
     }
 
     _ensureActiveAppButton() {
-        if (this._activeAppButton)
+        if (this._activeAppButton) {
+            this._activeAppButton.refreshMenu();
             return;
+        }
 
-        this._activeAppButton = new AppBarButton('Desktop', 'global-appbar-active-app');
-        this._activeAppButton.menu.connect('open-state-changed', (_menu, isOpen) => {
-            if (isOpen) {
-                const ctx = this._currentContext();
-                const items = buildActiveAppMenuItems(ctx);
-                populateMenu(this._activeAppButton.menu, items, this._settings, action => {
-                    this._actionExecutor.execute(action, ctx);
-                });
-            }
+        const initialCtx = this._currentContext();
+        this._activeAppButton = new AppBarButton(initialCtx.appName, 'global-appbar-active-app');
+        this._activeAppButton.applyTypography(this._typographyFor(true));
+        this._activeAppButton.setMenuBuilder(menu => {
+            const ctx = this._currentContext();
+            const items = buildActiveAppMenuItems(ctx);
+            populateMenu(menu, items, this._settings, action => {
+                this._actionExecutor.execute(action, ctx);
+            });
         });
+        this._bindHover(this._activeAppButton);
 
         const index = this._basePanelIndex() + (this._systemButton ? 1 : 0);
         Main.panel.addToStatusArea(`${this._uuid}-app`, this._activeAppButton, index, 'left');
     }
 
-    _currentContext() {
-        const win = global.display.focus_window ?? null;
-        const app = win
-            ? (this._windowTracker.get_window_app(win) ?? this._windowTracker.focus_app)
-            : null;
-        const fallbackName = this._settings.get_string('desktop-fallback-name') || 'Desktop';
-        const appName = app?.get_name() || win?.get_wm_class() || fallbackName;
-        return {win, app, appName};
+    _trackFocusedWindow(win) {
+        if (this._trackedWin === win)
+            return;
+        if (this._trackedWin) {
+            this._trackedWin.disconnectObject(this);
+            this._trackedWin = null;
+        }
+        if (win) {
+            this._trackedWin = win;
+            win.connectObject(
+                'notify::wm-class', () => this.syncMenus(),
+                'notify::gtk-application-id', () => this.syncMenus(),
+                this
+            );
+        }
     }
 
-    async syncMenus() {
-        const token = ++this._syncToken;
-        this._syncSystemButton();
-        this._ensureActiveAppButton();
+    _clearFallbackTimer() {
+        if (this._fallbackTimerId) {
+            GLib.source_remove(this._fallbackTimerId);
+            this._fallbackTimerId = 0;
+        }
+    }
 
-        const ctx = this._currentContext();
-        this._activeAppButton.setLabel(ctx.appName);
-
-        const showAppIcon = this._settings.get_boolean('show-app-icon');
-        const gicon = ctx.app?.get_icon?.() ?? null;
-        this._activeAppButton.setIcon(gicon, showAppIcon);
-
-        const mode = this._settings.get_string('menu-mode');
-        let columns = null;
-
-        if (mode === 'hybrid' || mode === 'dbus-only')
-            columns = await this._dbusBridge.fetchMenusForWindow(ctx.win);
-
-        // Abort if focus changed or extension was disabled while awaiting D-Bus.
-        if (token !== this._syncToken || !this._activeAppButton)
-            return;
-
-        if (!columns || columns.length === 0) {
-            if (mode === 'dbus-only')
-                columns = [];
-            else
-                columns = buildUniversalMenuColumns({...ctx, settings: this._settings});
+    _resolveStartingApp() {
+        const sequences = this._windowTracker.get_startup_sequences?.() ?? [];
+        for (let i = sequences.length - 1; i >= 0; i--) {
+            const seq = sequences[i];
+            if (!seq || seq.get_completed?.())
+                continue;
+            const appId = seq.get_application_id?.() || '';
+            const app = appId ? this._appSystem.lookup_app(appId) : null;
+            const name = app?.get_name?.() || seq.get_name?.() || seq.get_wmclass?.() || '';
+            if (name)
+                return {app, name};
         }
 
-        this._rebuildColumnButtons(columns, ctx);
+        const starting = this._appSystem.get_running().find(a => a.state === Shell.AppState.STARTING);
+        if (starting)
+            return {app: starting, name: starting.get_name() || ''};
+
+        return null;
     }
 
-    _rebuildColumnButtons(columns, ctx) {
+    _applyNameOverrides(win, app, rawName) {
+        const wmClass = win?.get_wm_class?.() || '';
+        const appId = app?.get_id?.() || '';
+        const gtkAppId = win?.get_gtk_application_id?.() || '';
+
+        let overrides = {};
+        try {
+            overrides = this._settings.get_value('app-name-overrides').deepUnpack() ?? {};
+        } catch (_e) {
+            overrides = {};
+        }
+
+        const candidates = [appId, gtkAppId, wmClass, rawName].filter(Boolean);
+        for (const [pattern, customLabel] of Object.entries(overrides)) {
+            if (!customLabel)
+                continue;
+            const pLower = pattern.toLowerCase();
+            if (candidates.some(c => c.toLowerCase() === pLower)) {
+                return customLabel === '{title}'
+                    ? (win?.get_title?.() || rawName)
+                    : customLabel;
+            }
+        }
+
+        if (rawName.toLowerCase() === 'gjs' || wmClass.toLowerCase() === 'gjs') {
+            const gjsCustom = this._settings.get_string('gjs-app-name').trim();
+            if (gjsCustom === '{title}')
+                return win?.get_title?.() || 'Extensions';
+            if (gjsCustom)
+                return gjsCustom;
+            if (gtkAppId) {
+                const info = Gio.DesktopAppInfo.new(`${gtkAppId}.desktop`);
+                if (info?.get_name())
+                    return info.get_name();
+            }
+            return win?.get_title?.() || rawName;
+        }
+
+        return rawName;
+    }
+
+    _resolveDisplayAppName(win, app, starting = null) {
+        const fallbackName = this._settings.get_string('desktop-fallback-name') || 'Desktop';
+        if (!win) {
+            if (starting?.name)
+                return this._applyNameOverrides(null, starting.app, starting.name);
+            return fallbackName;
+        }
+
+        const wmClass = win.get_wm_class?.() || '';
+        const gtkAppId = win.get_gtk_application_id?.() || '';
+        const rawName = app?.get_name?.() || wmClass || win.get_title?.() || gtkAppId ||
+            this._lastKnownAppName || 'Application';
+        return this._applyNameOverrides(win, app, rawName);
+    }
+
+    _currentContext() {
+        const win = global.display.focus_window ?? null;
+        if (win) {
+            const app = this._windowTracker.get_window_app(win) ?? this._windowTracker.focus_app;
+            const appName = this._resolveDisplayAppName(win, app, null);
+            return {win, app, appName, deferredFallback: false};
+        }
+
+        const starting = this._resolveStartingApp();
+        if (starting) {
+            const appName = this._resolveDisplayAppName(null, starting.app, starting);
+            return {win: null, app: starting.app, appName, deferredFallback: false};
+        }
+
+        // Avoid flashing Desktop fallback during brief launch/focus transitions.
+        if (this._hasInitialized && this._lastKnownAppName) {
+            return {
+                win: null,
+                app: null,
+                appName: this._lastKnownAppName,
+                deferredFallback: true,
+            };
+        }
+
+        const appName = this._resolveDisplayAppName(null, null, null);
+        return {win: null, app: null, appName, deferredFallback: false};
+    }
+
+    async syncMenus(allowImmediateFallback = false) {
+        const token = ++this._syncToken;
+        try {
+            const win = global.display.focus_window ?? null;
+            this._trackFocusedWindow(win);
+
+            if (win || this._resolveStartingApp()) {
+                this._clearFallbackTimer();
+            } else if (!allowImmediateFallback && this._hasInitialized && this._lastKnownAppName) {
+                if (!this._fallbackTimerId) {
+                    this._fallbackTimerId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 250, () => {
+                        this._fallbackTimerId = 0;
+                        if (!global.display.focus_window && !this._resolveStartingApp()) {
+                            this._lastKnownAppName = '';
+                            this.syncMenus(true);
+                        }
+                        return GLib.SOURCE_REMOVE;
+                    });
+                }
+            }
+
+            this._syncSystemButton();
+            this._ensureActiveAppButton();
+
+            const ctx = this._currentContext();
+            if (!ctx.deferredFallback && ctx.win)
+                this._lastKnownAppName = ctx.appName;
+
+            this._activeAppButton.setLabel(ctx.appName);
+            this._activeAppButton.applyTypography(this._typographyFor(true));
+
+            const showAppIcon = this._settings.get_boolean('show-app-icon');
+            const gicon = ctx.app?.get_icon?.() ?? null;
+            this._activeAppButton.setIcon(gicon, showAppIcon);
+
+            const mode = this._settings.get_string('menu-mode');
+            let columns = null;
+
+            if (mode === 'hybrid' || mode === 'dbus-only')
+                columns = await this._dbusBridge.fetchMenusForWindow(ctx.win);
+
+            // Abort if focus changed or extension was disabled while awaiting D-Bus.
+            if (token !== this._syncToken || !this._activeAppButton)
+                return;
+
+            if (!columns || columns.length === 0) {
+                if (mode === 'dbus-only')
+                    columns = [];
+                else
+                    columns = buildUniversalMenuColumns({...ctx, settings: this._settings});
+            }
+
+            this._rebuildColumnButtons(columns);
+        } catch (e) {
+            console.error(`[Global AppBar] syncMenus failed: ${e?.message ?? e}`);
+        }
+    }
+
+    _rebuildColumnButtons(columns) {
         for (const btn of this._columnButtons)
             btn.destroy();
         this._columnButtons = [];
@@ -321,14 +622,14 @@ export class AppBarController {
         const startIndex = this._basePanelIndex() +
             (this._systemButton ? 1 : 0) +
             (this._activeAppButton ? 1 : 0);
+        const itemTypo = this._typographyFor(false);
 
         columns.forEach((col, i) => {
             const btn = new AppBarButton(col.label, 'global-appbar-menu-item');
-            btn.menu.connect('open-state-changed', (_menu, isOpen) => {
-                if (!isOpen)
-                    return;
+            btn.applyTypography(itemTypo);
 
-                // Refresh universal columns on open so window list & checkmarks are live.
+            // Eagerly populate menu items so PopupMenu.open() never sees an empty menu.
+            btn.setMenuBuilder(menu => {
                 const liveCtx = this._currentContext();
                 let items = col.children;
                 if (col.id) {
@@ -337,33 +638,30 @@ export class AppBarController {
                     if (matching)
                         items = matching.children;
                 }
-                populateMenu(btn.menu, items, this._settings, action => {
+                populateMenu(menu, items, this._settings, action => {
                     this._actionExecutor.execute(action, liveCtx);
                 });
             });
 
-            if (this._settings.get_boolean('hover-switch-menus')) {
-                btn.connect('enter-event', () => this._onHoverSwitch(btn));
-            }
-
+            this._bindHover(btn);
             Main.panel.addToStatusArea(`${this._uuid}-col-${i}`, btn, startIndex + i, 'left');
             this._columnButtons.push(btn);
         });
+    }
 
-        // Also allow hover-switching onto System and Active App buttons when a menu is already open.
-        if (this._settings.get_boolean('hover-switch-menus')) {
-            if (this._systemButton && !this._systemButton._hoverBound) {
-                this._systemButton._hoverBound = true;
-                this._systemButton.connect('enter-event', () => this._onHoverSwitch(this._systemButton));
-            }
-            if (this._activeAppButton && !this._activeAppButton._hoverBound) {
-                this._activeAppButton._hoverBound = true;
-                this._activeAppButton.connect('enter-event', () => this._onHoverSwitch(this._activeAppButton));
-            }
-        }
+    _bindHover(btn) {
+        if (btn._hoverBound)
+            return;
+        btn._hoverBound = true;
+        btn.connect('enter-event', () => {
+            if (this._settings.get_boolean('hover-switch-menus'))
+                this._onHoverSwitch(btn);
+        });
     }
 
     _onHoverSwitch(targetButton) {
+        if (targetButton.menu?.isOpen)
+            return;
         const allButtons = [
             ...(this._systemButton ? [this._systemButton] : []),
             ...(this._activeAppButton ? [this._activeAppButton] : []),
@@ -372,12 +670,18 @@ export class AppBarController {
         const openButton = allButtons.find(b => b !== targetButton && b.menu?.isOpen);
         if (openButton) {
             openButton.menu.close(false);
+            targetButton.refreshMenu?.();
             targetButton.menu.open(true);
         }
     }
 
     destroy() {
         this._syncToken++;
+        this._clearFallbackTimer();
+        if (this._trackedWin) {
+            this._trackedWin.disconnectObject(this);
+            this._trackedWin = null;
+        }
         global.display.disconnectObject(this);
         this._windowTracker.disconnectObject(this);
         this._settings.disconnectObject(this);

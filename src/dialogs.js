@@ -1,5 +1,4 @@
 import Clutter from 'gi://Clutter';
-import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
 import Shell from 'gi://Shell';
@@ -206,23 +205,3 @@ class ForceQuitDialog extends ModalDialog.ModalDialog {
         }
     }
 });
-
-/**
- * Helper to resolve Gio.Icon for the system logo button.
- *
- * @param {import('gi://Gio').Settings} settings
- * @returns {import('gi://Gio').Icon}
- */
-export function resolveSystemLogoIcon(settings) {
-    const style = settings.get_string('system-logo-style');
-    if (style === 'custom') {
-        const customPath = settings.get_string('custom-logo-path');
-        if (customPath && GLib.file_test(customPath, GLib.FileTest.EXISTS))
-            return Gio.icon_new_for_string(customPath);
-    }
-    if (style === 'gnome')
-        return new Gio.ThemedIcon({name: 'gnome-logo-icon-symbolic', use_default_fallbacks: true});
-    if (style === 'grid')
-        return new Gio.ThemedIcon({name: 'view-app-grid-symbolic'});
-    return new Gio.ThemedIcon({name: 'start-here-symbolic'});
-}
