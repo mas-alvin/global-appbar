@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist gettext-domain="global-appbar@mas-alvin.github.io">
+  <enum id="org.gnome.shell.extensions.global-appbar.MenuMode">
+    <value value="0" nick="hybrid"/>
+    <value value="1" nick="universal"/>
+    <value value="2" nick="dbus-only"/>
+  </enum>
+
+  <enum id="org.gnome.shell.extensions.global-appbar.LogoStyle">
+    <value value="0" nick="distro"/>
+    <value value="1" nick="gnome"/>
+    <value value="2" nick="grid"/>
+    <value value="3" nick="custom"/>
+  </enum>
+
+  <schema id="org.gnome.shell.extensions.global-appbar" path="/org/gnome/shell/extensions/global-appbar/">
+    <key name="menu-mode" enum="org.gnome.shell.extensions.global-appbar.MenuMode">
+      <default>'hybrid'</default>
+      <summary>Global menu mode</summary>
+      <description>Use Smart Hybrid (native D-Bus when exported, universal fallback otherwise), Universal only, or D-Bus only.</description>
+    </key>
+
+    <key name="hide-activities-button" type="b">
+      <default>true</default>
+      <summary>Hide Activities button</summary>
+      <description>Replace the default Activities button on the left panel with Global AppBar.</description>
+    </key>
+
+    <key name="show-system-menu" type="b">
+      <default>true</default>
+      <summary>Show system logo menu</summary>
+      <description>Display the system logo button with OS, settings, force-quit, and power actions.</description>
+    </key>
+
+    <key name="system-logo-style" enum="org.gnome.shell.extensions.global-appbar.LogoStyle">
+      <default>'distro'</default>
+      <summary>System logo style</summary>
+      <description>Icon style for the system logo button.</description>
+    </key>
+
+    <key name="custom-logo-path" type="s">
+      <default>''</default>
+      <summary>Custom system logo path</summary>
+      <description>Absolute path to a custom SVG or PNG icon used when system-logo-style is set to custom.</description>
+    </key>
+
+    <key name="show-app-icon" type="b">
+      <default>false</default>
+      <summary>Show active application icon</summary>
+      <description>Display a small symbolic/app icon next to the active application title.</description>
+    </key>
+
+    <key name="show-menu-icons" type="b">
+      <default>true</default>
+      <summary>Show icons inside dropdown menus</summary>
+      <description>Display symbolic icons next to dropdown menu items.</description>
+    </key>
+
+    <key name="show-shortcuts" type="b">
+      <default>true</default>
+      <summary>Show shortcut hints in dropdown menus</summary>
+      <description>Display right-aligned keyboard shortcut hints in dropdown menus.</description>
+    </key>
+
+    <key name="hover-switch-menus" type="b">
+      <default>true</default>
+      <summary>Hover to switch open menus</summary>
+      <description>Automatically switch dropdowns when hovering across top-panel menu buttons while a menu is open.</description>
+    </key>
+
+    <key name="desktop-fallback-name" type="s">
+      <default>'Desktop'</default>
+      <summary>Label shown when no window is focused</summary>
+      <description>Application title shown in the bar when no window is currently focused.</description>
+    </key>
+
+    <key name="show-file-menu" type="b">
+      <default>true</default>
+      <summary>Show File menu</summary>
+    </key>
+    <key name="show-edit-menu" type="b">
+      <default>true</default>
+      <summary>Show Edit menu</summary>
+    </key>
+    <key name="show-view-menu" type="b">
+      <default>true</default>
+      <summary>Show View menu</summary>
+    </key>
+    <key name="show-go-menu" type="b">
+      <default>true</default>
+      <summary>Show Go menu</summary>
+    </key>
+    <key name="show-window-menu" type="b">
+      <default>true</default>
+      <summary>Show Window menu</summary>
+    </key>
+    <key name="show-help-menu" type="b">
+      <default>true</default>
+      <summary>Show Help menu</summary>
+    </key>
+  </schema>
+</schemalist>

@@ -1,0 +1,14 @@
+{
+  "name": "Global AppBar",
+  "description": "Displays a system logo button, active application menu, and Smart Hybrid global application menus (D-Bus native + universal interactive fallback) in the GNOME top panel.",
+  "uuid": "global-appbar@mas-alvin.github.io",
+  "gettext-domain": "global-appbar@mas-alvin.github.io",
+  "settings-schema": "org.gnome.shell.extensions.global-appbar",
+  "shell-version": [
+    "46",
+    "47",
+    "48",
+    "49",
+    "50"
+  ]
+}
