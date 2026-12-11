@@ -517,20 +517,49 @@ export default class GlobalAppBarPreferences extends ExtensionPreferences {
             'Font weight for File, Edit, View, Go, Window, and Help (default: Regular).'
         ));
 
-        // Real-time Horizontal Padding slider
-        group.add(this._scaleRow(
+        page.add(group);
+
+        const spacingGroup = new Adw.PreferencesGroup({
+            title: 'Dynamic Spacing & Margins',
+            description: 'Automatically match the right panel edge distance or fine-tune spacing in real time.',
+        });
+
+        spacingGroup.add(this._switchRow(
             settings,
-            'menu-item-spacing',
-            'Horizontal Padding (px)',
-            'Adjust horizontal spacing around each top bar menu title in real time.',
-            2,
-            20,
-            1,
-            [4, 8, 12, 16]
+            'auto-left-margin',
+            'Auto-Match Right Panel Edge',
+            'Dynamically mirror the right-side panel indicator spacing onto the left edge.'
         ));
 
-        // Real-time Logo-to-App Margin slider
-        group.add(this._scaleRow(
+        const leftEdgeRow = this._scaleRow(
+            settings,
+            'system-logo-left-margin',
+            'Left Edge Margin (px)',
+            'Manual distance from the left screen edge when Auto-Match is turned off.',
+            0,
+            32,
+            1,
+            [0, 6, 12, 18, 24]
+        );
+        const syncLeftEdgeSensitive = () => {
+            leftEdgeRow.set_sensitive(!settings.get_boolean('auto-left-margin'));
+        };
+        syncLeftEdgeSensitive();
+        settings.connect('changed::auto-left-margin', syncLeftEdgeSensitive);
+        spacingGroup.add(leftEdgeRow);
+
+        spacingGroup.add(this._scaleRow(
+            settings,
+            'system-logo-padding',
+            'System Logo Pill Padding (px)',
+            'Inner horizontal padding inside the leftmost system logo button.',
+            2,
+            16,
+            1,
+            [4, 6, 10, 12]
+        ));
+
+        spacingGroup.add(this._scaleRow(
             settings,
             'system-logo-margin',
             'Logo-to-App Margin (px)',
@@ -541,7 +570,18 @@ export default class GlobalAppBarPreferences extends ExtensionPreferences {
             [-4, 0, 6, 12, 24]
         ));
 
-        page.add(group);
+        spacingGroup.add(this._scaleRow(
+            settings,
+            'menu-item-spacing',
+            'Menu Item Horizontal Padding (px)',
+            'Adjust horizontal spacing around each top bar menu title in real time.',
+            2,
+            20,
+            1,
+            [4, 8, 12, 16]
+        ));
+
+        page.add(spacingGroup);
         return page;
     }
 

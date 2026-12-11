@@ -58,6 +58,26 @@
       <description>Gap in pixels between the leftmost system logo button and the active application title (negative values pull them closer).</description>
     </key>
 
+    <key name="auto-left-margin" type="b">
+      <default>true</default>
+      <summary>Automatically match right panel edge spacing</summary>
+      <description>Dynamically measure the right-side panel indicator padding and match the left edge distance automatically.</description>
+    </key>
+
+    <key name="system-logo-left-margin" type="i">
+      <range min="0" max="32"/>
+      <default>6</default>
+      <summary>Manual left edge margin</summary>
+      <description>Outer margin in pixels from the left screen edge when auto-left-margin is disabled.</description>
+    </key>
+
+    <key name="system-logo-padding" type="i">
+      <range min="2" max="16"/>
+      <default>6</default>
+      <summary>System logo horizontal padding</summary>
+      <description>Inner horizontal padding in pixels inside the system logo pill button.</description>
+    </key>
+
     <key name="custom-logo-path" type="s">
       <default>''</default>
       <summary>Custom system logo path</summary>

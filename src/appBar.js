@@ -9,9 +9,9 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
-import {getOsRelease} from './compat.js';
-import {formatAccelerator} from './keyDispatcher.js';
-import {resolveSystemLogo} from './logoPresets.js';
+import { getOsRelease } from './compat.js';
+import { formatAccelerator } from './keyDispatcher.js';
+import { resolveSystemLogo } from './logoPresets.js';
 import {
     buildActiveAppMenuItems,
     buildSystemMenuItems,
@@ -30,6 +30,9 @@ const LOGO_SETTING_KEYS = new Set([
     'system-logo-preset',
     'system-logo-symbolic',
     'system-logo-size',
+    'system-logo-padding',
+    'system-logo-left-margin',
+    'auto-left-margin',
     'custom-logo-path',
 ]);
 
@@ -41,6 +44,8 @@ const TYPOGRAPHY_SETTING_KEYS = new Set([
     'menu-item-weight',
     'menu-item-spacing',
     'system-logo-margin',
+    'auto-left-margin',
+    'system-logo-left-margin',
 ]);
 
 /**
@@ -63,7 +68,7 @@ function populateMenu(menu, items, settings, onActivate) {
         }
 
         if (entry.type === 'section-header') {
-            const hdr = new PopupMenu.PopupMenuItem(entry.label, {reactive: false});
+            const hdr = new PopupMenu.PopupMenuItem(entry.label, { reactive: false });
             hdr.label.add_style_class_name('global-appbar-section-header');
             menu.addMenuItem(hdr);
             continue;
@@ -137,82 +142,82 @@ function attachRefreshSignals(button) {
 }
 
 const AppBarButton = GObject.registerClass(
-class AppBarButton extends PanelMenu.Button {
-    _init(labelText, styleClass = '') {
-        super._init(0.0, labelText);
-        this.add_style_class_name('global-appbar-button');
-        if (styleClass)
-            this.add_style_class_name(styleClass);
+    class AppBarButton extends PanelMenu.Button {
+        _init(labelText, styleClass = '') {
+            super._init(0.0, labelText);
+            this.add_style_class_name('global-appbar-button');
+            if (styleClass)
+                this.add_style_class_name(styleClass);
 
-        this._menuBuilder = null;
+            this._menuBuilder = null;
 
-        this._box = new St.BoxLayout({
-            style_class: 'global-appbar-button-box',
-        });
+            this._box = new St.BoxLayout({
+                style_class: 'global-appbar-button-box',
+            });
 
-        this._icon = new St.Icon({
-            style_class: 'global-appbar-app-icon system-status-icon',
-            visible: false,
-        });
-        this._label = new St.Label({
-            text: labelText,
-            y_align: Clutter.ActorAlign.CENTER,
-            style_class: 'global-appbar-label',
-        });
+            this._icon = new St.Icon({
+                style_class: 'global-appbar-app-icon system-status-icon',
+                visible: false,
+            });
+            this._label = new St.Label({
+                text: labelText,
+                y_align: Clutter.ActorAlign.CENTER,
+                style_class: 'global-appbar-label',
+            });
 
-        this._box.add_child(this._icon);
-        this._box.add_child(this._label);
-        this.add_child(this._box);
+            this._box.add_child(this._icon);
+            this._box.add_child(this._label);
+            this.add_child(this._box);
 
-        attachRefreshSignals(this);
-    }
-
-    setLabel(text) {
-        this._label.text = text;
-    }
-
-    setIcon(gicon, visible) {
-        if (visible && gicon) {
-            this._icon.gicon = gicon;
-            this._icon.show();
-        } else {
-            this._icon.hide();
+            attachRefreshSignals(this);
         }
-    }
 
-    applyTypography({fontFamily, fontSize, fontWeight, spacing, marginLeft = 0}) {
-        const labelParts = [`font-weight: ${fontWeight};`];
-        if (fontFamily) {
-            const safeFamily = fontFamily.replace(/["\\;{}]/g, '');
-            if (safeFamily)
-                labelParts.push(`font-family: "${safeFamily}", sans-serif;`);
+        setLabel(text) {
+            this._label.text = text;
         }
-        if (fontSize > 0)
-            labelParts.push(`font-size: ${fontSize}px;`);
 
-        this._label.set_style(labelParts.join(' '));
-        this._box.set_style(`padding-left: ${spacing}px; padding-right: ${spacing}px;`);
-        this.set_style(
-            `padding-left: 0px; padding-right: 0px; -natural-hpadding: 0px; -minimum-hpadding: 0px; margin-left: ${marginLeft}px;`
-        );
-        this._box.queue_relayout();
-        this.queue_relayout();
-    }
+        setIcon(gicon, visible) {
+            if (visible && gicon) {
+                this._icon.gicon = gicon;
+                this._icon.show();
+            } else {
+                this._icon.hide();
+            }
+        }
 
-    setMenuBuilder(builderFn) {
-        this._menuBuilder = builderFn;
-        this.refreshMenu();
-    }
+        applyTypography({ fontFamily, fontSize, fontWeight, spacing, marginLeft = 0 }) {
+            const labelParts = [`font-weight: ${fontWeight};`];
+            if (fontFamily) {
+                const safeFamily = fontFamily.replace(/["\\;{}]/g, '');
+                if (safeFamily)
+                    labelParts.push(`font-family: "${safeFamily}", sans-serif;`);
+            }
+            if (fontSize > 0)
+                labelParts.push(`font-size: ${fontSize}px;`);
 
-    refreshMenu() {
-        if (this._menuBuilder)
-            this._menuBuilder(this.menu);
-    }
-});
+            this._label.set_style(labelParts.join(' '));
+            this._box.set_style(`padding-left: ${spacing}px; padding-right: ${spacing}px;`);
+            this.set_style(
+                `padding-left: 0px; padding-right: 0px; -natural-hpadding: 0px; -minimum-hpadding: 0px; margin-left: ${marginLeft}px;`
+            );
+            this._box.queue_relayout();
+            this.queue_relayout();
+        }
+
+        setMenuBuilder(builderFn) {
+            this._menuBuilder = builderFn;
+            this.refreshMenu();
+        }
+
+        refreshMenu() {
+            if (this._menuBuilder)
+                this._menuBuilder(this.menu);
+        }
+    });
 
 const SystemLogoButton = GObject.registerClass(
 class SystemLogoButton extends PanelMenu.Button {
-    _init(settings, extensionPath) {
+    _init(settings, extensionPath, leftEdgeMargin = 6) {
         super._init(0.0, 'System Menu');
         this.add_style_class_name('global-appbar-button');
         this.add_style_class_name('global-appbar-system-button');
@@ -223,15 +228,16 @@ class SystemLogoButton extends PanelMenu.Button {
             style_class: 'global-appbar-system-icon system-status-icon',
         });
         this.add_child(this._icon);
-        this.updateAppearance(settings, extensionPath);
+        this.updateAppearance(settings, extensionPath, leftEdgeMargin);
 
         attachRefreshSignals(this);
     }
 
-    updateAppearance(settings, extensionPath) {
+    updateAppearance(settings, extensionPath, leftEdgeMargin = 6) {
         const {gicon} = resolveSystemLogo(settings, extensionPath);
         const symbolic = settings.get_boolean('system-logo-symbolic');
         const size = settings.get_int('system-logo-size');
+        const pillPadding = settings.get_int('system-logo-padding');
 
         this._icon.gicon = gicon;
         this._icon.icon_size = size;
@@ -239,9 +245,9 @@ class SystemLogoButton extends PanelMenu.Button {
             ? 'global-appbar-system-icon system-status-icon'
             : 'global-appbar-system-icon global-appbar-system-icon-color';
         this._icon.set_style('padding: 0px; margin: 0px;');
-        // Match GNOME Shell right-side panel edge spacing (12px total: 6px outer margin + 6px pill padding)
-        // while keeping the pill compact on the right side toward the active app title.
-        this.set_style('margin-left: 6px; padding-left: 6px; padding-right: 6px; -natural-hpadding: 0px; -minimum-hpadding: 0px;');
+        this.set_style(
+            `margin-left: ${leftEdgeMargin}px; padding-left: ${pillPadding}px; padding-right: ${pillPadding}px; -natural-hpadding: 0px; -minimum-hpadding: 0px;`
+        );
         this.queue_relayout();
     }
 
@@ -298,6 +304,7 @@ export class AppBarController {
         this._settings.connectObject('changed', (_s, key) => {
             if (key === 'hide-activities-button') {
                 this._syncActivities();
+                this._syncSystemButton();
                 this.syncMenus();
             } else if (LOGO_SETTING_KEYS.has(key)) {
                 this._syncSystemButton();
@@ -308,6 +315,11 @@ export class AppBarController {
             } else {
                 this.syncMenus();
             }
+        }, this);
+
+        St.ThemeContext.get_for_stage(global.stage).connectObject('changed', () => {
+            this._syncSystemButton();
+            this._applyAllTypography();
         }, this);
 
         global.display.connectObject('notify::focus-window', () => this.syncMenus(), this);
@@ -324,22 +336,75 @@ export class AppBarController {
         this.syncMenus();
     }
 
+    _measureRightPanelEdgeSpace() {
+        try {
+            const rightBox = Main.panel._rightBox;
+            const children = rightBox?.get_children?.() ?? [];
+            let targetButton = null;
+            for (let i = children.length - 1; i >= 0; i--) {
+                const c = children[i];
+                if (!c.visible)
+                    continue;
+                targetButton = c.get_first_child?.() ?? c;
+                break;
+            }
+
+            let rightEdge = 12;
+            const node = targetButton?.get_theme_node?.();
+            if (node) {
+                const [hasNat, natPad] = node.lookup_length('-natural-hpadding', false);
+                const padRight = node.get_padding(St.Side.RIGHT) || 0;
+                const marginRight = node.get_margin(St.Side.RIGHT) || 0;
+                const measured = (hasNat ? natPad : 0) + padRight + marginRight;
+                if (measured > 0)
+                    rightEdge = measured;
+            }
+
+            const panelNode = Main.panel.get_theme_node?.();
+            if (panelNode) {
+                const panelRight = panelNode.get_padding(St.Side.RIGHT) || 0;
+                const panelLeft = panelNode.get_padding(St.Side.LEFT) || 0;
+                rightEdge += panelRight - panelLeft;
+            }
+
+            return Math.max(4, Math.min(32, Math.round(rightEdge)));
+        } catch (_e) {
+            return 12;
+        }
+    }
+
+    _computeLeftEdgeMargin(innerPadding) {
+        if (!this._settings.get_boolean('hide-activities-button'))
+            return 0;
+
+        if (!this._settings.get_boolean('auto-left-margin'))
+            return this._settings.get_int('system-logo-left-margin');
+
+        const rightSpace = this._measureRightPanelEdgeSpace();
+        return Math.max(0, Math.round(rightSpace - innerPadding));
+    }
+
     _typographyFor(isActiveApp) {
         const matchStyle = this._settings.get_boolean('match-app-menu-style');
         const weightKey = isActiveApp && !matchStyle
             ? this._settings.get_string('active-app-weight')
             : this._settings.get_string('menu-item-weight');
 
-        const logoMargin = isActiveApp && this._settings.get_boolean('show-system-menu')
-            ? this._settings.get_int('system-logo-margin')
-            : 0;
+        const spacing = this._settings.get_int('menu-item-spacing');
+        const showSystemMenu = this._settings.get_boolean('show-system-menu');
+        let marginLeft = 0;
+        if (isActiveApp) {
+            marginLeft = showSystemMenu
+                ? this._settings.get_int('system-logo-margin')
+                : this._computeLeftEdgeMargin(spacing);
+        }
 
         return {
             fontFamily: this._settings.get_string('font-family').trim(),
             fontSize: this._settings.get_int('font-size'),
             fontWeight: FONT_WEIGHT_MAP[weightKey] ?? '400',
-            spacing: this._settings.get_int('menu-item-spacing'),
-            marginLeft: logoMargin,
+            spacing,
+            marginLeft,
         };
     }
 
@@ -385,8 +450,11 @@ export class AppBarController {
 
     _syncSystemButton() {
         const show = this._settings.get_boolean('show-system-menu');
+        const pillPadding = this._settings.get_int('system-logo-padding');
+        const leftEdgeMargin = this._computeLeftEdgeMargin(pillPadding);
+
         if (show && !this._systemButton) {
-            this._systemButton = new SystemLogoButton(this._settings, this._extensionPath);
+            this._systemButton = new SystemLogoButton(this._settings, this._extensionPath, leftEdgeMargin);
             this._systemButton.setMenuBuilder(menu => {
                 const items = buildSystemMenuItems(this._osName);
                 populateMenu(menu, items, this._settings, action => {
@@ -404,7 +472,7 @@ export class AppBarController {
             this._systemButton.destroy();
             this._systemButton = null;
         } else if (show && this._systemButton) {
-            this._systemButton.updateAppearance(this._settings, this._extensionPath);
+            this._systemButton.updateAppearance(this._settings, this._extensionPath, leftEdgeMargin);
         }
     }
 
@@ -464,12 +532,12 @@ export class AppBarController {
             const app = appId ? this._appSystem.lookup_app(appId) : null;
             const name = app?.get_name?.() || seq.get_name?.() || seq.get_wmclass?.() || '';
             if (name)
-                return {app, name};
+                return { app, name };
         }
 
         const starting = this._appSystem.get_running().find(a => a.state === Shell.AppState.STARTING);
         if (starting)
-            return {app: starting, name: starting.get_name() || ''};
+            return { app: starting, name: starting.get_name() || '' };
 
         return null;
     }
@@ -535,13 +603,13 @@ export class AppBarController {
         if (win) {
             const app = this._windowTracker.get_window_app(win) ?? this._windowTracker.focus_app;
             const appName = this._resolveDisplayAppName(win, app, null);
-            return {win, app, appName, deferredFallback: false};
+            return { win, app, appName, deferredFallback: false };
         }
 
         const starting = this._resolveStartingApp();
         if (starting) {
             const appName = this._resolveDisplayAppName(null, starting.app, starting);
-            return {win: null, app: starting.app, appName, deferredFallback: false};
+            return { win: null, app: starting.app, appName, deferredFallback: false };
         }
 
         // Avoid flashing Desktop fallback during brief launch/focus transitions.
@@ -555,7 +623,7 @@ export class AppBarController {
         }
 
         const appName = this._resolveDisplayAppName(null, null, null);
-        return {win: null, app: null, appName, deferredFallback: false};
+        return { win: null, app: null, appName, deferredFallback: false };
     }
 
     async syncMenus(allowImmediateFallback = false) {
@@ -607,7 +675,7 @@ export class AppBarController {
                 if (mode === 'dbus-only')
                     columns = [];
                 else
-                    columns = buildUniversalMenuColumns({...ctx, settings: this._settings});
+                    columns = buildUniversalMenuColumns({ ...ctx, settings: this._settings });
             }
 
             this._rebuildColumnButtons(columns);
@@ -635,7 +703,7 @@ export class AppBarController {
                 const liveCtx = this._currentContext();
                 let items = col.children;
                 if (col.id) {
-                    const liveCols = buildUniversalMenuColumns({...liveCtx, settings: this._settings});
+                    const liveCols = buildUniversalMenuColumns({ ...liveCtx, settings: this._settings });
                     const matching = liveCols.find(c => c.id === col.id);
                     if (matching)
                         items = matching.children;
@@ -686,6 +754,7 @@ export class AppBarController {
         }
         global.display.disconnectObject(this);
         this._windowTracker.disconnectObject(this);
+        St.ThemeContext.get_for_stage(global.stage).disconnectObject(this);
         this._settings.disconnectObject(this);
 
         for (const btn of this._columnButtons)
