@@ -26,11 +26,23 @@ const SPECIAL_KEYVALS = {
     comma: Clutter.KEY_comma,
     period: Clutter.KEY_period,
     slash: Clutter.KEY_slash,
+    backslash: Clutter.KEY_backslash,
+    bracketleft: Clutter.KEY_bracketleft,
+    bracketright: Clutter.KEY_bracketright,
+    grave: Clutter.KEY_grave,
+    asciitilde: Clutter.KEY_asciitilde,
     f1: Clutter.KEY_F1,
     f2: Clutter.KEY_F2,
     f3: Clutter.KEY_F3,
+    f4: Clutter.KEY_F4,
     f5: Clutter.KEY_F5,
+    f6: Clutter.KEY_F6,
+    f7: Clutter.KEY_F7,
+    f8: Clutter.KEY_F8,
+    f9: Clutter.KEY_F9,
+    f10: Clutter.KEY_F10,
     f11: Clutter.KEY_F11,
+    f12: Clutter.KEY_F12,
 };
 
 const MODIFIER_MAP = {
@@ -95,8 +107,12 @@ export function formatAccelerator(accelerator) {
     if (!accelerator)
         return '';
 
+    const steps = accelerator.trim().split(/\s+/).filter(Boolean);
+    if (steps.length > 1)
+        return steps.map(formatAccelerator).filter(Boolean).join(' ');
+
     const parts = [];
-    let rest = accelerator.trim();
+    let rest = steps[0] ?? '';
     const tagRegex = /<([^>]+)>/g;
     let match;
     let lastIndex = 0;
@@ -120,6 +136,13 @@ export function formatAccelerator(accelerator) {
         equal: '=',
         minus: '-',
         comma: ',',
+        period: '.',
+        slash: '/',
+        backslash: '\\',
+        bracketleft: '[',
+        bracketright: ']',
+        grave: '`',
+        asciitilde: '~',
         Delete: 'Del',
         Left: '←',
         Right: '→',
@@ -161,20 +184,29 @@ export class KeyDispatcher {
      * @param {import('gi://Meta').Window|null} targetWindow
      */
     sendShortcut(accelerator, targetWindow = null) {
-        const parsed = parseAccelerator(accelerator);
-        if (!parsed)
+        const steps = (accelerator ?? '')
+            .trim()
+            .split(/\s+/)
+            .map(step => parseAccelerator(step))
+            .filter(Boolean);
+        if (steps.length === 0)
             return;
 
         if (targetWindow)
             targetWindow.activate(global.get_current_time());
 
         // Wait briefly so the closing popup menu releases its grab before emitting keys.
-        const id = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 75, () => {
-            this._pendingTimers.delete(id);
-            this._emitKeyCombo(parsed.modifiers, parsed.keyval);
-            return GLib.SOURCE_REMOVE;
+        const initialDelay = 75;
+        const chordStepGap = 45;
+        steps.forEach((parsed, idx) => {
+            const delay = initialDelay + idx * chordStepGap;
+            const id = GLib.timeout_add(GLib.PRIORITY_DEFAULT, delay, () => {
+                this._pendingTimers.delete(id);
+                this._emitKeyCombo(parsed.modifiers, parsed.keyval);
+                return GLib.SOURCE_REMOVE;
+            });
+            this._pendingTimers.add(id);
         });
-        this._pendingTimers.add(id);
     }
 
     _emitKeyCombo(modifiers, keyval) {
