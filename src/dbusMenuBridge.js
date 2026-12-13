@@ -478,7 +478,7 @@ export class DbusMenuBridge {
                     }
                 }
 
-                const children = this._buildCanonicalChildren(subChildren, service, objectPath, id, 0);
+                const children = await this._buildCanonicalChildren(subChildren, service, objectPath, id, 0, cancellable);
                 if (children.length > 0)
                     columns.push({label, children});
             }
@@ -488,14 +488,14 @@ export class DbusMenuBridge {
         }
     }
 
-    _buildCanonicalChildren(nodes, service, objectPath, _parentId, depth) {
+    async _buildCanonicalChildren(nodes, service, objectPath, _parentId, depth, cancellable = null) {
         if (!Array.isArray(nodes) || depth > 4)
             return [];
         const out = [];
 
         for (const rawNode of nodes) {
             const node = rawNode.deepUnpack ? rawNode.deepUnpack() : rawNode;
-            const [id, props, subChildren] = node;
+            let [id, props, subChildren] = node;
             if (props.visible === false)
                 continue;
             if (props.type === 'separator') {
@@ -511,7 +511,17 @@ export class DbusMenuBridge {
             const hasSubmenu = props['children-display'] === 'submenu' ||
                 (Array.isArray(subChildren) && subChildren.length > 0);
             if (hasSubmenu) {
-                const children = this._buildCanonicalChildren(subChildren, service, objectPath, id, depth + 1);
+                if ((!Array.isArray(subChildren) || subChildren.length === 0) &&
+                    props['children-display'] === 'submenu' && depth < 3) {
+                    await this._callCanonicalAboutToShow(service, objectPath, id, cancellable);
+                    try {
+                        const subNode = await this._fetchCanonicalLayout(service, objectPath, id, 3, cancellable);
+                        subChildren = subNode?.[2] ?? [];
+                    } catch (_subErr) {
+                        subChildren = [];
+                    }
+                }
+                const children = await this._buildCanonicalChildren(subChildren, service, objectPath, id, depth + 1, cancellable);
                 out.push({
                     type: 'submenu',
                     label,
