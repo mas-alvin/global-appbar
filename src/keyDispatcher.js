@@ -232,14 +232,19 @@ export class KeyDispatcher {
      * @param {import('gi://Meta').Window|null} targetWindow
      */
     sendPaletteCommand(commandText, targetWindow = null) {
-        if (!commandText)
+        const cleanQuery = (commandText ?? '')
+            .toLowerCase()
+            .replace(/[^a-z0-9 ]+/g, ' ')
+            .replace(/\s+/g, ' ')
+            .trim();
+        if (!cleanQuery)
             return;
 
         if (targetWindow)
             targetWindow.activate(global.get_current_time());
 
         const openPalette = parseAccelerator('<Control><Shift>p');
-        const id1 = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 80, () => {
+        const id1 = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 90, () => {
             this._pendingTimers.delete(id1);
             if (openPalette)
                 this._emitKeyCombo(openPalette.modifiers, openPalette.keyval);
@@ -247,40 +252,42 @@ export class KeyDispatcher {
         });
         this._pendingTimers.add(id1);
 
-        const id2 = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 260, () => {
-            this._pendingTimers.delete(id2);
-            const device = this._ensureDevice();
-            if (!device)
-                return GLib.SOURCE_REMOVE;
+        const chars = Array.from(cleanQuery);
+        const startTypingDelay = 420;
+        const charStepMs = 14;
 
-            let nowUs = GLib.get_monotonic_time();
-            for (const ch of commandText) {
-                const lowerCh = ch.toLowerCase();
-                const keyval = lowerCh === ' '
+        chars.forEach((ch, idx) => {
+            const delay = startTypingDelay + idx * charStepMs;
+            const charId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, delay, () => {
+                this._pendingTimers.delete(charId);
+                const device = this._ensureDevice();
+                if (!device)
+                    return GLib.SOURCE_REMOVE;
+                const keyval = ch === ' '
                     ? Clutter.KEY_space
-                    : Clutter.unicode_to_keysym(lowerCh.codePointAt(0));
-                if (!keyval)
-                    continue;
-                device.notify_keyval(nowUs, keyval, Clutter.KeyState.PRESSED);
-                device.notify_keyval(nowUs + 500, keyval, Clutter.KeyState.RELEASED);
-                nowUs += 1000;
-            }
-
-            const id3 = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 160, () => {
-                this._pendingTimers.delete(id3);
-                const d = this._ensureDevice();
-                if (d) {
+                    : Clutter.unicode_to_keysym(ch.codePointAt(0));
+                if (keyval) {
                     const t = GLib.get_monotonic_time();
-                    d.notify_keyval(t, Clutter.KEY_Return, Clutter.KeyState.PRESSED);
-                    d.notify_keyval(t + 1000, Clutter.KEY_Return, Clutter.KeyState.RELEASED);
+                    device.notify_keyval(t, keyval, Clutter.KeyState.PRESSED);
+                    device.notify_keyval(t + 2000, keyval, Clutter.KeyState.RELEASED);
                 }
                 return GLib.SOURCE_REMOVE;
             });
-            this._pendingTimers.add(id3);
+            this._pendingTimers.add(charId);
+        });
 
+        const enterDelay = startTypingDelay + chars.length * charStepMs + 220;
+        const enterId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, enterDelay, () => {
+            this._pendingTimers.delete(enterId);
+            const device = this._ensureDevice();
+            if (device) {
+                const t = GLib.get_monotonic_time();
+                device.notify_keyval(t, Clutter.KEY_Return, Clutter.KeyState.PRESSED);
+                device.notify_keyval(t + 2000, Clutter.KEY_Return, Clutter.KeyState.RELEASED);
+            }
             return GLib.SOURCE_REMOVE;
         });
-        this._pendingTimers.add(id2);
+        this._pendingTimers.add(enterId);
     }
 
     destroy() {
