@@ -68,6 +68,12 @@ export class ActionExecutor {
             return;
         }
 
+        if (action.startsWith('palette:')) {
+            const cmdText = action.slice('palette:'.length);
+            this._keyDispatcher.sendPaletteCommand(cmdText, win);
+            return;
+        }
+
         if (action.startsWith('place:')) {
             const place = action.slice('place:'.length);
             this._openPlace(place);

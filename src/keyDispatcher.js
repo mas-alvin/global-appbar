@@ -225,6 +225,64 @@ export class KeyDispatcher {
             device.notify_keyval(nowUs + 3000, modifiers[i], Clutter.KeyState.RELEASED);
     }
 
+    /**
+     * Open VS Code / Antigravity Command Palette, type a command query, and execute it.
+     *
+     * @param {string} commandText
+     * @param {import('gi://Meta').Window|null} targetWindow
+     */
+    sendPaletteCommand(commandText, targetWindow = null) {
+        if (!commandText)
+            return;
+
+        if (targetWindow)
+            targetWindow.activate(global.get_current_time());
+
+        const openPalette = parseAccelerator('<Control><Shift>p');
+        const id1 = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 80, () => {
+            this._pendingTimers.delete(id1);
+            if (openPalette)
+                this._emitKeyCombo(openPalette.modifiers, openPalette.keyval);
+            return GLib.SOURCE_REMOVE;
+        });
+        this._pendingTimers.add(id1);
+
+        const id2 = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 260, () => {
+            this._pendingTimers.delete(id2);
+            const device = this._ensureDevice();
+            if (!device)
+                return GLib.SOURCE_REMOVE;
+
+            let nowUs = GLib.get_monotonic_time();
+            for (const ch of commandText) {
+                const lowerCh = ch.toLowerCase();
+                const keyval = lowerCh === ' '
+                    ? Clutter.KEY_space
+                    : Clutter.unicode_to_keysym(lowerCh.codePointAt(0));
+                if (!keyval)
+                    continue;
+                device.notify_keyval(nowUs, keyval, Clutter.KeyState.PRESSED);
+                device.notify_keyval(nowUs + 500, keyval, Clutter.KeyState.RELEASED);
+                nowUs += 1000;
+            }
+
+            const id3 = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 160, () => {
+                this._pendingTimers.delete(id3);
+                const d = this._ensureDevice();
+                if (d) {
+                    const t = GLib.get_monotonic_time();
+                    d.notify_keyval(t, Clutter.KEY_Return, Clutter.KeyState.PRESSED);
+                    d.notify_keyval(t + 1000, Clutter.KEY_Return, Clutter.KeyState.RELEASED);
+                }
+                return GLib.SOURCE_REMOVE;
+            });
+            this._pendingTimers.add(id3);
+
+            return GLib.SOURCE_REMOVE;
+        });
+        this._pendingTimers.add(id2);
+    }
+
     destroy() {
         for (const id of this._pendingTimers)
             GLib.source_remove(id);
