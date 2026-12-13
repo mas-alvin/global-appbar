@@ -400,18 +400,18 @@ export class DbusMenuBridge {
         }
     }
 
-    async _fetchCanonicalMenu(service, objectPath, cancellable) {
+    async _callCanonicalAboutToShow(service, objectPath, id, cancellable) {
         try {
-            const reply = await new Promise((resolve, reject) => {
+            await new Promise((resolve, reject) => {
                 Gio.DBus.session.call(
                     service,
                     objectPath,
                     'com.canonical.dbusmenu',
-                    'GetLayout',
-                    new GLib.Variant('(iias)', [0, -1, DBUSMENU_PROPS]),
-                    new GLib.VariantType('(u(ia{sv}av))'),
+                    'AboutToShow',
+                    new GLib.Variant('(i)', [Number(id)]),
+                    new GLib.VariantType('(b)'),
                     Gio.DBusCallFlags.NONE,
-                    800,
+                    500,
                     cancellable,
                     (conn, res) => {
                         try {
@@ -422,19 +422,61 @@ export class DbusMenuBridge {
                     }
                 );
             });
+        } catch (_e) {
+            // Optional method; ignore if unsupported.
+        }
+    }
 
-            const [, rootNode] = reply.deepUnpack();
+    async _fetchCanonicalLayout(service, objectPath, parentId, recursionDepth, cancellable) {
+        const reply = await new Promise((resolve, reject) => {
+            Gio.DBus.session.call(
+                service,
+                objectPath,
+                'com.canonical.dbusmenu',
+                'GetLayout',
+                new GLib.Variant('(iias)', [Number(parentId), Number(recursionDepth), DBUSMENU_PROPS]),
+                new GLib.VariantType('(u(ia{sv}av))'),
+                Gio.DBusCallFlags.NONE,
+                800,
+                cancellable,
+                (conn, res) => {
+                    try {
+                        resolve(conn.call_finish(res));
+                    } catch (e) {
+                        reject(e);
+                    }
+                }
+            );
+        });
+        const [, rootNode] = reply.deepUnpack();
+        return rootNode;
+    }
+
+    async _fetchCanonicalMenu(service, objectPath, cancellable) {
+        try {
+            const rootNode = await this._fetchCanonicalLayout(service, objectPath, 0, -1, cancellable);
             const [, , rootChildren] = rootNode;
             const columns = [];
 
             for (const childVar of rootChildren) {
                 const node = childVar.deepUnpack ? childVar.deepUnpack() : childVar;
-                const [id, props, subChildren] = node;
+                let [id, props, subChildren] = node;
                 if (props.visible === false)
                     continue;
                 const label = cleanMnemonic(props.label);
                 if (!label)
                     continue;
+
+                if ((!Array.isArray(subChildren) || subChildren.length === 0) &&
+                    props['children-display'] === 'submenu') {
+                    await this._callCanonicalAboutToShow(service, objectPath, id, cancellable);
+                    try {
+                        const subNode = await this._fetchCanonicalLayout(service, objectPath, id, 4, cancellable);
+                        subChildren = subNode?.[2] ?? [];
+                    } catch (_subErr) {
+                        subChildren = [];
+                    }
+                }
 
                 const children = this._buildCanonicalChildren(subChildren, service, objectPath, id, 0);
                 if (children.length > 0)
