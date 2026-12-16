@@ -107,6 +107,132 @@ function isIdeWindow(ctx) {
     );
 }
 
+function isObsWindow(ctx) {
+    const win = ctx?.win;
+    if (!win)
+        return false;
+
+    const candidates = [
+        win.get_wm_class?.(),
+        win.get_wm_class_instance?.(),
+        win.get_gtk_application_id?.(),
+        ctx?.app?.get_id?.(),
+        ctx?.appName,
+    ]
+        .filter(Boolean)
+        .map(v => String(v).toLowerCase());
+
+    return candidates.some(
+        c => c === 'obs' || c.includes('obs-studio') || c.includes('obsproject') || c.includes('obs studio')
+    );
+}
+
+function buildObsMenuColumns(ctx) {
+    const {win, settings} = ctx;
+    const isMax = isWindowMaximized(win);
+    const isFs = win?.is_fullscreen?.() ?? false;
+    const isAbove = win?.is_above?.() ?? false;
+
+    const columns = [
+        {
+            id: 'obs-file',
+            settingKey: 'show-file-menu',
+            label: 'File',
+            children: [
+                item('Show Recordings', 'place:videos', 'folder-videos-symbolic'),
+                item('Show Settings Folder', 'uri:file:///home/dev-alvin/snap/obs-studio/common/.config/obs-studio', 'folder-open-symbolic'),
+                separator(),
+                item('Close Window', 'win-close', 'window-close-symbolic', '<Alt>F4'),
+                item('Exit OBS Studio', 'app-quit', 'application-exit-symbolic', '<Control>q'),
+            ],
+        },
+        {
+            id: 'obs-edit',
+            settingKey: 'show-edit-menu',
+            label: 'Edit',
+            children: [
+                item('Undo', 'shortcut:<Control>z', 'edit-undo-symbolic', '<Control>z'),
+                item('Redo', 'shortcut:<Control><Shift>z', 'edit-redo-symbolic', '<Control><Shift>z'),
+                separator(),
+                item('Copy Source', 'shortcut:<Control>c', 'edit-copy-symbolic', '<Control>c'),
+                item('Paste Source', 'shortcut:<Control>v', 'edit-paste-symbolic', '<Control>v'),
+                item('Copy Filters', 'shortcut:<Control><Shift>c', 'edit-copy-symbolic', '<Control><Shift>c'),
+                item('Paste Filters', 'shortcut:<Control><Shift>v', 'edit-paste-symbolic', '<Control><Shift>v'),
+                item('Remove Selected', 'shortcut:Delete', 'edit-delete-symbolic', 'Delete'),
+                separator(),
+                submenu('Transform', 'view-restore-symbolic', [
+                    item('Edit Transform…', 'shortcut:<Control>e', null, '<Control>e'),
+                    item('Reset Transform', 'shortcut:<Control>r', 'edit-clear-symbolic', '<Control>r'),
+                    separator(),
+                    item('Fit to Screen', 'shortcut:<Control>f', 'zoom-fit-best-symbolic', '<Control>f'),
+                    item('Stretch to Screen', 'shortcut:<Control>s', null, '<Control>s'),
+                    item('Center to Screen', 'shortcut:<Control>d', null, '<Control>d'),
+                ]),
+                submenu('Order', 'view-sort-ascending-symbolic', [
+                    item('Move Up', 'shortcut:<Control>Up', 'go-up-symbolic', '<Control>Up'),
+                    item('Move Down', 'shortcut:<Control>Down', 'go-down-symbolic', '<Control>Down'),
+                    item('Move to Top', 'shortcut:<Control>Home', 'go-top-symbolic', '<Control>Home'),
+                    item('Move to Bottom', 'shortcut:<Control>End', 'go-bottom-symbolic', '<Control>End'),
+                ]),
+            ],
+        },
+        {
+            id: 'obs-view',
+            settingKey: 'show-view-menu',
+            label: 'View',
+            children: [
+                item(isFs ? 'Exit Fullscreen Interface' : 'Fullscreen Interface', 'shortcut:F11', 'view-fullscreen-symbolic', 'F11', {checked: isFs}),
+                separator(),
+                item('Always On Top', 'win-always-on-top', 'go-top-symbolic', null, {checked: isAbove}),
+                item('Minimize', 'win-minimize', 'window-minimize-symbolic'),
+                item(isMax ? 'Restore' : 'Maximize', 'win-maximize', 'window-maximize-symbolic', null, {checked: isMax}),
+            ],
+        },
+        {
+            id: 'obs-docks',
+            label: 'Docks',
+            children: [
+                item('Tile Left Half', 'win-tile-left', 'view-dual-symbolic'),
+                item('Tile Right Half', 'win-tile-right', 'view-dual-symbolic'),
+            ],
+        },
+        {
+            id: 'obs-profile',
+            label: 'Profile',
+            children: [
+                item('Open Profiles Folder', 'uri:file:///home/dev-alvin/snap/obs-studio/common/.config/obs-studio/basic/profiles', 'folder-open-symbolic'),
+            ],
+        },
+        {
+            id: 'obs-scenes',
+            label: 'Scene Collection',
+            children: [
+                item('Open Scenes Folder', 'uri:file:///home/dev-alvin/snap/obs-studio/common/.config/obs-studio/basic/scenes', 'folder-open-symbolic'),
+            ],
+        },
+        {
+            id: 'obs-tools',
+            label: 'Tools',
+            children: [
+                item('Show Log Files', 'uri:file:///home/dev-alvin/snap/obs-studio/common/.config/obs-studio/logs', 'text-x-generic-symbolic'),
+            ],
+        },
+        {
+            id: 'obs-help',
+            settingKey: 'show-help-menu',
+            label: 'Help',
+            children: [
+                item('OBS Help Portal', 'uri:https://obsproject.com/help', 'help-browser-symbolic'),
+                item('Show Log Files', 'uri:file:///home/dev-alvin/snap/obs-studio/common/.config/obs-studio/logs', 'folder-open-symbolic'),
+                separator(),
+                item('Global AppBar Preferences…', 'appbar-preferences', 'preferences-system-symbolic'),
+            ],
+        },
+    ];
+
+    return columns.filter(col => !col.settingKey || settings.get_boolean(col.settingKey));
+}
+
 function buildIdeMenuColumns(ctx) {
     const {win, settings} = ctx;
     const isFs = win?.is_fullscreen?.() ?? false;
@@ -445,6 +571,8 @@ function buildIdeMenuColumns(ctx) {
 export function buildUniversalMenuColumns(ctx) {
     if (isIdeWindow(ctx))
         return buildIdeMenuColumns(ctx);
+    if (isObsWindow(ctx))
+        return buildObsMenuColumns(ctx);
 
     const {win, settings} = ctx;
     const hasWin = Boolean(win);

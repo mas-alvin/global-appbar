@@ -80,6 +80,16 @@ export class ActionExecutor {
             return;
         }
 
+        if (action.startsWith('uri:')) {
+            const uri = action.slice('uri:'.length);
+            try {
+                Gio.AppInfo.launch_default_for_uri(uri, null);
+            } catch (_e) {
+                // Ignore unsupported URI.
+            }
+            return;
+        }
+
         if (action.startsWith('activate-window:')) {
             const targetId = Number(action.slice('activate-window:'.length));
             this._activateWindowById(targetId);
