@@ -56,10 +56,26 @@ const TYPOGRAPHY_SETTING_KEYS = new Set([
  * @param {import('gi://Gio').Settings} settings
  * @param {(action: string) => void} onActivate
  */
+function applyPopupMenuTheme(menu, isDark) {
+    const actor = menu?.actor;
+    if (!actor)
+        return;
+    actor.add_style_class_name('global-appbar-popup-menu');
+    if (isDark) {
+        actor.remove_style_class_name('global-appbar-popup-light');
+        actor.add_style_class_name('global-appbar-popup-dark');
+    } else {
+        actor.remove_style_class_name('global-appbar-popup-dark');
+        actor.add_style_class_name('global-appbar-popup-light');
+    }
+}
+
 function populateMenu(menu, items, settings, onActivate) {
     menu.removeAll();
     const showIcons = settings.get_boolean('show-menu-icons');
     const showShortcuts = settings.get_boolean('show-shortcuts');
+    const hasAnyIcon = showIcons && items.some(e => Boolean(e.icon));
+    const hasAnyChecked = items.some(e => Boolean(e.checked));
 
     for (const entry of items) {
         if (entry.type === 'separator') {
@@ -70,6 +86,8 @@ function populateMenu(menu, items, settings, onActivate) {
         if (entry.type === 'section-header') {
             const hdr = new PopupMenu.PopupMenuItem(entry.label, { reactive: false });
             hdr.label.add_style_class_name('global-appbar-section-header');
+            if (!hasAnyChecked && hdr._ornamentIcon)
+                hdr._ornamentIcon.hide();
             menu.addMenuItem(hdr);
             continue;
         }
@@ -79,8 +97,14 @@ function populateMenu(menu, items, settings, onActivate) {
                 entry.label,
                 Boolean(showIcons && entry.icon)
             );
-            if (showIcons && entry.icon && sub.icon)
+            if (!hasAnyChecked && sub._ornamentIcon)
+                sub._ornamentIcon.hide();
+            if (showIcons && entry.icon && sub.icon) {
                 sub.icon.icon_name = entry.icon;
+            } else if (hasAnyIcon) {
+                const spacer = new St.Widget({ style_class: 'global-appbar-menu-icon-spacer' });
+                sub.insert_child_at_index(spacer, sub._ornamentIcon ? 1 : 0);
+            }
             if (entry.enabled === false)
                 sub.setSensitive(false);
             populateMenu(sub.menu, entry.children ?? [], settings, onActivate);
@@ -90,13 +114,18 @@ function populateMenu(menu, items, settings, onActivate) {
 
         const menuItem = new PopupMenu.PopupMenuItem(entry.label);
         menuItem.label.set_x_expand(true);
+        if (!hasAnyChecked && menuItem._ornamentIcon)
+            menuItem._ornamentIcon.hide();
 
         if (showIcons && entry.icon) {
             const icon = new St.Icon({
                 icon_name: entry.icon,
                 style_class: 'popup-menu-icon',
             });
-            menuItem.insert_child_at_index(icon, 1);
+            menuItem.insert_child_at_index(icon, menuItem._ornamentIcon ? 1 : 0);
+        } else if (hasAnyIcon) {
+            const spacer = new St.Widget({ style_class: 'global-appbar-menu-icon-spacer' });
+            menuItem.insert_child_at_index(spacer, menuItem._ornamentIcon ? 1 : 0);
         }
 
         if (entry.checked)
@@ -279,6 +308,7 @@ export class AppBarController {
         this._uuid = deps.uuid;
         this._extensionPath = deps.extensionPath;
         this._settings = deps.settings;
+        this._interfaceSettings = new Gio.Settings({ schema_id: 'org.gnome.desktop.interface' });
         this._dbusBridge = deps.dbusBridge;
         this._actionExecutor = deps.actionExecutor;
 
@@ -320,6 +350,11 @@ export class AppBarController {
         St.ThemeContext.get_for_stage(global.stage).connectObject('changed', () => {
             this._syncSystemButton();
             this._applyAllTypography();
+            this._syncAllPopupThemes();
+        }, this);
+
+        this._interfaceSettings.connectObject('changed::color-scheme', () => {
+            this._syncAllPopupThemes();
         }, this);
 
         global.display.connectObject('notify::focus-window', () => this.syncMenus(), this);
@@ -328,6 +363,18 @@ export class AppBarController {
             'startup-sequence-changed', () => this.syncMenus(),
             this
         );
+    }
+
+    _isDarkInterface() {
+        return this._interfaceSettings?.get_string('color-scheme') === 'prefer-dark';
+    }
+
+    _syncAllPopupThemes() {
+        const isDark = this._isDarkInterface();
+        for (const btn of [this._systemButton, this._activeAppButton, ...this._columnButtons]) {
+            if (btn?.menu)
+                applyPopupMenuTheme(btn.menu, isDark);
+        }
     }
 
     syncAll() {
@@ -455,6 +502,7 @@ export class AppBarController {
 
         if (show && !this._systemButton) {
             this._systemButton = new SystemLogoButton(this._settings, this._extensionPath, leftEdgeMargin);
+            applyPopupMenuTheme(this._systemButton.menu, this._isDarkInterface());
             this._systemButton.setMenuBuilder(menu => {
                 const items = buildSystemMenuItems(this._osName);
                 populateMenu(menu, items, this._settings, action => {
@@ -484,6 +532,7 @@ export class AppBarController {
 
         const initialCtx = this._currentContext();
         this._activeAppButton = new AppBarButton(initialCtx.appName, 'global-appbar-active-app');
+        applyPopupMenuTheme(this._activeAppButton.menu, this._isDarkInterface());
         this._activeAppButton.applyTypography(this._typographyFor(true));
         this._activeAppButton.setMenuBuilder(menu => {
             const ctx = this._currentContext();
@@ -696,6 +745,7 @@ export class AppBarController {
 
         columns.forEach((col, i) => {
             const btn = new AppBarButton(col.label, 'global-appbar-menu-item');
+            applyPopupMenuTheme(btn.menu, this._isDarkInterface());
             btn.applyTypography(itemTypo);
 
             // Eagerly populate menu items so PopupMenu.open() never sees an empty menu.
@@ -755,6 +805,7 @@ export class AppBarController {
         global.display.disconnectObject(this);
         this._windowTracker.disconnectObject(this);
         St.ThemeContext.get_for_stage(global.stage).disconnectObject(this);
+        this._interfaceSettings.disconnectObject(this);
         this._settings.disconnectObject(this);
 
         for (const btn of this._columnButtons)

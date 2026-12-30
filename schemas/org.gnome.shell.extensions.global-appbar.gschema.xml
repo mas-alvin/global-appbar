@@ -141,7 +141,7 @@
     </key>
 
     <key name="show-menu-icons" type="b">
-      <default>true</default>
+      <default>false</default>
       <summary>Show icons inside dropdown menus</summary>
       <description>Display symbolic icons next to dropdown menu items.</description>
     </key>

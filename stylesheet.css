@@ -49,6 +49,195 @@
     opacity: 0.65;
 }
 
+/* Compact macOS / WhiteSur-style dropdown menus matching desktop context menus */
+
+.global-appbar-popup-menu {
+    -arrow-border-radius: 10px;
+    -arrow-background-color: transparent;
+    -arrow-border-width: 0px;
+    -arrow-border-color: transparent;
+    -arrow-base: 0px;
+    -arrow-rise: 0px;
+    -arrow-box-shadow: none;
+    -boxpointer-gap: 4px;
+    min-width: 190px;
+}
+
+.global-appbar-popup-menu .popup-menu-content {
+    padding: 4px;
+    border-radius: 10px;
+    margin: 4px 10px 12px 10px;
+}
+
+.global-appbar-popup-menu.global-appbar-popup-light .popup-menu-content {
+    background-color: rgba(255, 255, 255, 0.96);
+    border: 1px solid rgba(0, 0, 0, 0.12);
+    box-shadow: 0 5px 14px 0 rgba(0, 0, 0, 0.18);
+    color: #242424;
+}
+
+.global-appbar-popup-menu.global-appbar-popup-dark .popup-menu-content {
+    background-color: rgba(40, 40, 44, 0.96);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    box-shadow: 0 5px 16px 0 rgba(0, 0, 0, 0.42);
+    color: #f0f0f0;
+}
+
+.global-appbar-popup-menu .popup-menu-item {
+    padding: 3px 10px !important;
+    margin: 1px 0px !important;
+    spacing: 6px !important;
+    border-radius: 6px !important;
+    border: none !important;
+    box-shadow: none !important;
+    background-color: transparent !important;
+    font-size: 13px;
+    font-weight: 400;
+    transition-duration: 0ms !important;
+}
+
+.global-appbar-popup-menu.global-appbar-popup-light .popup-menu-item {
+    color: #242424;
+}
+
+.global-appbar-popup-menu.global-appbar-popup-dark .popup-menu-item {
+    color: #efefef;
+}
+
+.global-appbar-popup-menu .popup-menu-item:hover,
+.global-appbar-popup-menu .popup-menu-item:focus,
+.global-appbar-popup-menu .popup-menu-item:selected {
+    background-color: #0860F2 !important;
+    color: #ffffff !important;
+    border-radius: 6px !important;
+}
+
+.global-appbar-popup-menu .popup-menu-item:active {
+    background-color: #0754D4 !important;
+    color: #ffffff !important;
+    border-radius: 6px !important;
+}
+
+.global-appbar-popup-menu.global-appbar-popup-light .popup-menu-item:insensitive {
+    color: rgba(36, 36, 36, 0.38) !important;
+    background-color: transparent !important;
+}
+
+.global-appbar-popup-menu.global-appbar-popup-dark .popup-menu-item:insensitive {
+    color: rgba(255, 255, 255, 0.38) !important;
+    background-color: transparent !important;
+}
+
+.global-appbar-popup-menu .popup-menu-item:hover .global-appbar-shortcut,
+.global-appbar-popup-menu .popup-menu-item:focus .global-appbar-shortcut,
+.global-appbar-popup-menu .popup-menu-item:selected .global-appbar-shortcut {
+    color: rgba(255, 255, 255, 0.88);
+    opacity: 1;
+}
+
+.global-appbar-popup-menu .popup-menu-ornament {
+    icon-size: 13px !important;
+    width: 13px;
+}
+
+.global-appbar-popup-menu .popup-menu-icon {
+    icon-size: 14px !important;
+}
+
+.global-appbar-menu-icon-spacer {
+    width: 14px;
+    height: 14px;
+}
+
+.global-appbar-popup-menu .popup-menu-arrow {
+    icon-size: 12px !important;
+}
+
+.global-appbar-popup-menu .popup-separator-menu-item {
+    padding: 3px 6px !important;
+    margin: 0px !important;
+    border: none !important;
+    background-color: transparent !important;
+}
+
+.global-appbar-popup-menu .popup-separator-menu-item:ltr,
+.global-appbar-popup-menu .popup-separator-menu-item:rtl {
+    margin-left: 0px !important;
+    margin-right: 0px !important;
+}
+
+.global-appbar-popup-menu.global-appbar-popup-light .popup-separator-menu-item .popup-separator-menu-item-separator {
+    height: 1px;
+    background-color: rgba(0, 0, 0, 0.10);
+}
+
+.global-appbar-popup-menu.global-appbar-popup-dark .popup-separator-menu-item .popup-separator-menu-item-separator {
+    height: 1px;
+    background-color: rgba(255, 255, 255, 0.12);
+}
+
+.global-appbar-popup-menu .popup-submenu-menu-item:checked,
+.global-appbar-popup-menu .popup-submenu-menu-item:open {
+    border-radius: 6px !important;
+}
+
+.global-appbar-popup-menu.global-appbar-popup-light .popup-submenu-menu-item:checked,
+.global-appbar-popup-menu.global-appbar-popup-light .popup-submenu-menu-item:open {
+    background-color: rgba(0, 0, 0, 0.05) !important;
+    color: #242424 !important;
+}
+
+.global-appbar-popup-menu.global-appbar-popup-dark .popup-submenu-menu-item:checked,
+.global-appbar-popup-menu.global-appbar-popup-dark .popup-submenu-menu-item:open {
+    background-color: rgba(255, 255, 255, 0.08) !important;
+    color: #efefef !important;
+}
+
+.global-appbar-popup-menu .popup-submenu-menu-item:checked:hover,
+.global-appbar-popup-menu .popup-submenu-menu-item:open:hover,
+.global-appbar-popup-menu .popup-submenu-menu-item:checked:focus,
+.global-appbar-popup-menu .popup-submenu-menu-item:open:focus {
+    background-color: #0860F2 !important;
+    color: #ffffff !important;
+}
+
+.global-appbar-popup-menu .popup-sub-menu {
+    border-radius: 6px !important;
+    border: none !important;
+    box-shadow: none !important;
+    margin: 2px 0px !important;
+    padding: 2px !important;
+}
+
+.global-appbar-popup-menu.global-appbar-popup-light .popup-sub-menu {
+    background-color: rgba(0, 0, 0, 0.035) !important;
+}
+
+.global-appbar-popup-menu.global-appbar-popup-dark .popup-sub-menu {
+    background-color: rgba(255, 255, 255, 0.05) !important;
+}
+
+.global-appbar-popup-menu .popup-sub-menu .popup-menu-item {
+    padding: 3px 10px 3px 18px !important;
+    margin: 1px 0px !important;
+    border-radius: 6px !important;
+    background-color: transparent !important;
+}
+
+.global-appbar-popup-menu .popup-sub-menu .popup-menu-item:hover,
+.global-appbar-popup-menu .popup-sub-menu .popup-menu-item:focus,
+.global-appbar-popup-menu .popup-sub-menu .popup-menu-item:selected {
+    background-color: #0860F2 !important;
+    color: #ffffff !important;
+}
+
+.global-appbar-popup-menu .global-appbar-section-header {
+    padding: 3px 10px !important;
+    font-size: 11.5px;
+    font-weight: 700;
+    opacity: 0.60;
+}
+
 /* Modal dialogs (About This System & Force Quit) */
 
 .global-appbar-dialog-box {
